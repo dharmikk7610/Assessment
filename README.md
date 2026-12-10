@@ -20,9 +20,11 @@ docker compose up -d
 
 # 2. Backend
 cd backend
-cp .env.example .env        # then set a strong JWT_SECRET
-npm install
-npm test
+cp .env.example .env        # then set JWT_SECRET and the ADMIN_* values
+npm install                 # also generates the Prisma client
+npm run db:deploy           # apply migrations to the dev database
+npm run db:seed             # create the admin account from ADMIN_* (safe to re-run)
+npm test                    # unit + integration (integration uses TEST_DATABASE_URL)
 
 # 3. Frontend
 cd ../frontend
