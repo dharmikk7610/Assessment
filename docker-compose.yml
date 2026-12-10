@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ticketing-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ticketing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketing_dev_password}
+      POSTGRES_DB: ticketing
+    ports:
+      # Host port 5434 avoids clashing with a locally installed PostgreSQL on 5432/5433
+      - "${POSTGRES_HOST_PORT:-5434}:5432"
+    volumes:
+      - ticketing-pgdata:/var/lib/postgresql/data
+      # Runs once on first container start: creates the separate test database
+      - ./docker/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/01-init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d ticketing"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ticketing-pgdata:
