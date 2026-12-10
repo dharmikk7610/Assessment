@@ -25,6 +25,7 @@ module.exports = {
       testEnvironment: 'node',
       testMatch: ['<rootDir>/tests/integration/**/*.test.ts'],
       transform: tsJestTransform,
+      globalSetup: '<rootDir>/tests/integration/global-setup.ts',
       clearMocks: true,
     },
   ],
