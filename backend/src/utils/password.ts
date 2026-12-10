@@ -12,3 +12,16 @@ export function hashPassword(plainText: string, saltRounds: number): Promise<str
 export function verifyPassword(plainText: string, hash: string): Promise<boolean> {
   return bcrypt.compare(plainText, hash);
 }
+
+/** Injectable abstraction so services don't depend on bcrypt directly. */
+export interface PasswordHasher {
+  hash(plainText: string): Promise<string>;
+  verify(plainText: string, hash: string): Promise<boolean>;
+}
+
+export function createPasswordHasher(saltRounds: number): PasswordHasher {
+  return {
+    hash: (plainText) => hashPassword(plainText, saltRounds),
+    verify: verifyPassword,
+  };
+}
