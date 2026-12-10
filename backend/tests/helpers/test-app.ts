@@ -1,0 +1,36 @@
+import pino from 'pino';
+import { createApp } from '../../src/app';
+import type { PrismaClient } from '../../src/generated/prisma/client';
+import { PrismaUserRepository } from '../../src/repositories/user.repository';
+import { AuthService } from '../../src/services/auth.service';
+import { JwtTokenService } from '../../src/services/token.service';
+import { createPasswordHasher } from '../../src/utils/password';
+
+export const TEST_JWT_SECRET = 'integration-test-secret-at-least-32-chars';
+
+interface TestAppOptions {
+  authRateLimit?: { windowMs: number; limit: number };
+}
+
+/**
+ * Builds the real Express app wired to the test database — the Node equivalent of
+ * @SpringBootTest + MockMvc. Uses a low bcrypt cost and a generous rate limit for speed.
+ */
+export function buildTestApp(prisma: PrismaClient, options: TestAppOptions = {}) {
+  const tokens = new JwtTokenService(TEST_JWT_SECRET, '1h');
+  const authService = new AuthService(
+    new PrismaUserRepository(prisma),
+    createPasswordHasher(4),
+    tokens,
+  );
+
+  const app = createApp({
+    authService,
+    tokenService: tokens,
+    corsOrigin: 'http://localhost:5173',
+    logger: pino({ level: 'silent' }),
+    authRateLimit: options.authRateLimit ?? { windowMs: 60_000, limit: 1_000 },
+  });
+
+  return { app, tokens };
+}
