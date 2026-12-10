@@ -4,13 +4,17 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { AuthController } from './controllers/auth.controller';
+import { EventController } from './controllers/event.controller';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { createAuthRouter, type RateLimitOptions } from './routes/auth.routes';
+import { createEventRouter } from './routes/event.routes';
 import type { AuthService } from './services/auth.service';
+import type { EventService } from './services/event.service';
 import type { TokenService } from './services/token.service';
 
 export interface AppDependencies {
   authService: AuthService;
+  eventService: EventService;
   tokenService: TokenService;
   corsOrigin: string;
   logger: Logger;
@@ -33,6 +37,10 @@ export function createApp(deps: AppDependencies): Express {
   app.use(pinoHttp({ logger: deps.logger }));
 
   app.use('/api/auth', createAuthRouter(new AuthController(deps.authService), deps.authRateLimit));
+  app.use(
+    '/api/events',
+    createEventRouter(new EventController(deps.eventService), deps.tokenService),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler(deps.logger));

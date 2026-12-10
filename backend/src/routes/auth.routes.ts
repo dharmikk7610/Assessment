@@ -1,8 +1,8 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import type { AuthController } from '../controllers/auth.controller';
 import { AppError } from '../errors/app-error';
-import { validateBody } from '../middleware/validate-body';
+import { validateBody } from '../middleware/validate';
 import { loginSchema, registerSchema } from '../validators/auth.validators';
 
 export interface RateLimitOptions {

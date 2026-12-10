@@ -2,8 +2,10 @@ import 'dotenv/config';
 import { createApp } from './app';
 import { createPrismaClient } from './config/database';
 import { loadEnv } from './config/env';
+import { PrismaEventRepository } from './repositories/event.repository';
 import { PrismaUserRepository } from './repositories/user.repository';
 import { AuthService } from './services/auth.service';
+import { EventService } from './services/event.service';
 import { JwtTokenService } from './services/token.service';
 import { createLogger } from './utils/logger';
 import { createPasswordHasher } from './utils/password';
@@ -21,8 +23,11 @@ const authService = new AuthService(
   tokenService,
 );
 
+const eventService = new EventService(new PrismaEventRepository(prisma));
+
 const app = createApp({
   authService,
+  eventService,
   tokenService,
   corsOrigin: env.CORS_ORIGIN,
   logger,
