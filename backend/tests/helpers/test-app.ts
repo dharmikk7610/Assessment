@@ -1,8 +1,10 @@
 import pino from 'pino';
 import { createApp } from '../../src/app';
 import type { PrismaClient } from '../../src/generated/prisma/client';
+import { PrismaEventRepository } from '../../src/repositories/event.repository';
 import { PrismaUserRepository } from '../../src/repositories/user.repository';
 import { AuthService } from '../../src/services/auth.service';
+import { EventService } from '../../src/services/event.service';
 import { JwtTokenService } from '../../src/services/token.service';
 import { createPasswordHasher } from '../../src/utils/password';
 
@@ -24,8 +26,11 @@ export function buildTestApp(prisma: PrismaClient, options: TestAppOptions = {})
     tokens,
   );
 
+  const eventService = new EventService(new PrismaEventRepository(prisma));
+
   const app = createApp({
     authService,
+    eventService,
     tokenService: tokens,
     corsOrigin: 'http://localhost:5173',
     logger: pino({ level: 'silent' }),
