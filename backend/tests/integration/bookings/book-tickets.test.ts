@@ -174,6 +174,20 @@ describe('POST /api/events/:id/book', () => {
       expect((await book('not-a-uuid', { tickets: 1 })).status).toBe(400);
     });
 
+    it('rolls back the seat decrement if the booking cannot be saved (no partial bookings)', async () => {
+      const event = await insertEvent(prisma, { totalSeats: 10 });
+      const ghost = await createUserWithToken(prisma, built.tokens);
+      // The token stays valid, but the booking insert will now violate the user foreign key —
+      // a failure that happens AFTER the seats were claimed inside the transaction.
+      await prisma.user.delete({ where: { id: ghost.user.id } });
+
+      const response = await book(event.id, { tickets: 3 }, ghost.authHeader);
+
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(await seatsOf(event.id)).toBe(10);
+      expect(await prisma.booking.count()).toBe(0);
+    });
+
     it('returns 401 without a token', async () => {
       const event = await insertEvent(prisma, { totalSeats: 10 });
 
