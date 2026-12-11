@@ -1,4 +1,4 @@
-import type { Booking, Event, PrismaClient } from '../generated/prisma/client';
+import type { Booking, PrismaClient } from '../generated/prisma/client';
 import { calculateTotalPrice } from '../utils/money';
 
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
@@ -63,20 +63,47 @@ function toRecord(booking: Booking & { event: BookingEventSummary }): BookingRec
 export class PrismaBookingRepository implements BookingRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async bookTickets({ userId, eventId, tickets, now }: BookTicketsRequest): Promise<BookTicketsOutcome> {
+  /**
+   * Concurrency-safe booking. The seat check and the decrement are ONE conditional SQL statement:
+   *
+   *   UPDATE events SET available_seats = available_seats - $tickets
+   *   WHERE id = $id AND available_seats >= $tickets AND event_date_time > $now
+   *
+   * PostgreSQL row-locks the event while updating it. A concurrent booking for the same event
+   * waits for that lock, then RE-EVALUATES the WHERE clause against the committed row; if the
+   * seats are gone it updates 0 rows. So a stale "seats available" read can never be acted on.
+   *
+   * The decrement and the booking insert share one transaction: if the insert fails, the
+   * decrement rolls back (no partial bookings). The row lock is held until commit, so the
+   * price read below is the price at the moment the seats were claimed (price snapshot).
+   */
+  async bookTickets({
+    userId,
+    eventId,
+    tickets,
+    now,
+  }: BookTicketsRequest): Promise<BookTicketsOutcome> {
     return this.prisma.$transaction(async (tx) => {
-      const event: Event | null = await tx.event.findUnique({ where: { id: eventId } });
-      if (!event) return { outcome: 'EVENT_NOT_FOUND' };
-      if (event.eventDateTime <= now) return { outcome: 'EVENT_STARTED' };
-      if (event.availableSeats < tickets) {
+      const claimed = await tx.event.updateMany({
+        where: { id: eventId, availableSeats: { gte: tickets }, eventDateTime: { gt: now } },
+        data: { availableSeats: { decrement: tickets } },
+      });
+
+      if (claimed.count === 0) {
+        // Nothing was changed; work out why so the caller gets a precise error
+        const event = await tx.event.findUnique({
+          where: { id: eventId },
+          select: { eventDateTime: true, availableSeats: true },
+        });
+        if (!event) return { outcome: 'EVENT_NOT_FOUND' };
+        if (event.eventDateTime <= now) return { outcome: 'EVENT_STARTED' };
         return { outcome: 'INSUFFICIENT_SEATS', availableSeats: event.availableSeats };
       }
 
-      await tx.event.update({
+      const event = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
-        data: { availableSeats: event.availableSeats - tickets },
+        select: { ticketPrice: true },
       });
-
       const unitPrice = event.ticketPrice.toFixed(2);
       const booking = await tx.booking.create({
         data: {
