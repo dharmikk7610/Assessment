@@ -44,4 +44,22 @@ describe('Express application', () => {
     expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:5173');
     expect(denied.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it('reports application and database health on GET /health', async () => {
+    const response = await request(app).get('/health');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: 'ok', database: 'up' });
+  });
+
+  it('returns 503 degraded when the database health check fails', async () => {
+    const degradedApp = buildTestApp(prisma, {
+      checkDatabase: async () => false,
+    }).app;
+
+    const response = await request(degradedApp).get('/health');
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ status: 'degraded', database: 'down' });
+  });
 });

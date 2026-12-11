@@ -124,6 +124,21 @@ describe('EventService', () => {
         code: 'EVENT_NOT_FOUND',
       });
     });
+
+    it('rejects updating an event that has already started (409 EVENT_STARTED)', async () => {
+      const created = await service.create(newEvent());
+      const afterStartService = new EventService(
+        repository,
+        () => new Date('2030-06-01T19:00:00Z'),
+      );
+
+      await expect(
+        afterStartService.update(created.id, { name: 'Late Rename' }),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'EVENT_STARTED',
+      });
+    });
   });
 
   describe('delete', () => {

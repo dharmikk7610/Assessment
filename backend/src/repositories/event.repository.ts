@@ -1,4 +1,6 @@
-import type { Event, Prisma, PrismaClient } from '../generated/prisma/client';
+import { ConflictError, NotFoundError } from '../errors/app-error';
+import { Prisma, type Event, type PrismaClient } from '../generated/prisma/client';
+import { containsInsensitive } from '../utils/sql';
 
 /** Event as seen by the service layer: money is an exact 2-decimal string, never a float. */
 export interface EventRecord {
@@ -39,7 +41,15 @@ export interface EventSearchCriteria {
   take: number;
 }
 
+export type AddSeatsOutcome =
+  | { outcome: 'UPDATED'; event: EventRecord }
+  | { outcome: 'EVENT_NOT_FOUND' }
+  | { outcome: 'EVENT_STARTED' }
+  | { outcome: 'SEAT_LIMIT_EXCEEDED' };
+
 export interface EventRepository {
+  /** Atomically increases total AND available seats by the same amount for upcoming events. */
+  addSeats(id: string, seats: number, maxTotalSeats: number, now: Date): Promise<AddSeatsOutcome>;
   create(data: NewEventData): Promise<EventRecord>;
   findById(id: string): Promise<EventRecord | null>;
   findByCode(eventCode: string): Promise<EventRecord | null>;
@@ -52,18 +62,6 @@ export interface EventRepository {
 function toRecord(event: Event): EventRecord {
   return { ...event, ticketPrice: event.ticketPrice.toFixed(2) };
 }
-
-/**
- * Prisma's `contains` becomes SQL `ILIKE '%value%'` WITHOUT escaping the value, so a user
- * typing "%" or "_" would match everything. Escape LIKE metacharacters (backslash is
- * PostgreSQL's default LIKE escape character) so search text is matched literally.
- */
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
-
-const containsInsensitive = (value: string | undefined) =>
-  value ? { contains: escapeLikePattern(value), mode: 'insensitive' as const } : undefined;
 
 export class PrismaEventRepository implements EventRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -83,15 +81,65 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async update(id: string, data: EventUpdateData): Promise<EventRecord> {
-    return toRecord(await this.prisma.event.update({ where: { id }, data }));
+    try {
+      return toRecord(await this.prisma.event.update({ where: { id }, data }));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+      }
+      throw error;
+    }
   }
 
   async delete(id: string): Promise<void> {
-    await this.prisma.event.delete({ where: { id } });
+    try {
+      await this.prisma.event.delete({ where: { id } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025') {
+          throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+        }
+        if (error.code === 'P2003') {
+          throw new ConflictError('EVENT_HAS_BOOKINGS', 'Cannot delete an event that has bookings');
+        }
+      }
+      throw error;
+    }
   }
 
   countBookings(eventId: string): Promise<number> {
     return this.prisma.booking.count({ where: { eventId } });
+  }
+
+  /**
+   * Transactionally checks event start time + seat ceiling and increments both
+   * total_seats and available_seats atomically, returning the updated row snapshot.
+   */
+  async addSeats(
+    id: string,
+    seats: number,
+    maxTotalSeats: number,
+    now: Date,
+  ): Promise<AddSeatsOutcome> {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.event.updateMany({
+        where: {
+          id,
+          eventDateTime: { gt: now },
+          totalSeats: { lte: maxTotalSeats - seats },
+        },
+        data: { totalSeats: { increment: seats }, availableSeats: { increment: seats } },
+      });
+
+      const event = await tx.event.findUnique({ where: { id } });
+      if (!event) return { outcome: 'EVENT_NOT_FOUND' };
+      if (updated.count === 0) {
+        return event.eventDateTime <= now
+          ? { outcome: 'EVENT_STARTED' }
+          : { outcome: 'SEAT_LIMIT_EXCEEDED' };
+      }
+      return { outcome: 'UPDATED', event: toRecord(event) };
+    });
   }
 
   async search(criteria: EventSearchCriteria): Promise<{ items: EventRecord[]; total: number }> {

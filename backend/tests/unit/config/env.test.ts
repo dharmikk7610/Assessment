@@ -19,6 +19,7 @@ describe('loadEnv', () => {
       BCRYPT_SALT_ROUNDS: 10,
       CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',
+      TRUST_PROXY: false,
     });
   });
 
@@ -27,6 +28,17 @@ describe('loadEnv', () => {
 
     expect(env.PORT).toBe(8080);
     expect(env.BCRYPT_SALT_ROUNDS).toBe(12);
+  });
+
+  it('parses TRUST_PROXY hop count or boolean', () => {
+    expect(loadEnv({ ...validSource, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(loadEnv({ ...validSource, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+    expect(loadEnv({ ...validSource, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+  });
+
+  it('rejects an invalid JWT_EXPIRES_IN format', () => {
+    expect(() => loadEnv({ ...validSource, JWT_EXPIRES_IN: '1hour' })).toThrow(/JWT_EXPIRES_IN/);
+    expect(() => loadEnv({ ...validSource, JWT_EXPIRES_IN: '0h' })).toThrow(/JWT_EXPIRES_IN/);
   });
 
   it('throws a readable error when DATABASE_URL is missing', () => {

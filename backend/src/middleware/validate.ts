@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { RequestHandler, Response } from 'express';
 import type { z } from 'zod';
 import { ValidationError } from '../errors/app-error';
 
@@ -41,6 +41,11 @@ export function validateQuery(schema: z.ZodType): RequestHandler {
     res.locals['query'] = result.data;
     next();
   };
+}
+
+/** Returns the query object validated by `validateQuery`. */
+export function getValidatedQuery<T>(res: Response): T {
+  return res.locals['query'] as T;
 }
 
 /** Validates route parameters such as :id (like @PathVariable with a constraint). */

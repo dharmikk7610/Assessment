@@ -190,6 +190,20 @@ describe('Event management API', () => {
         'Rock Night',
       );
     });
+
+    it('returns 409 EVENT_STARTED when updating an event that has already started', async () => {
+      const event = await insertEvent(prisma, {
+        eventDateTime: new Date(Date.now() - 60_000),
+      });
+
+      const response = await request(built.app)
+        .put(`/api/events/${event.id}`)
+        .set('Authorization', adminAuth)
+        .send({ name: 'Renamed Too Late' });
+
+      expect(response.status).toBe(409);
+      expect(response.body.error.code).toBe('EVENT_STARTED');
+    });
   });
 
   describe('DELETE /api/events/:id', () => {
@@ -245,6 +259,30 @@ describe('Event management API', () => {
       expect(anonymous.status).toBe(401);
       expect(user.status).toBe(403);
       expect(await prisma.event.count()).toBe(1);
+    });
+
+    it('handles concurrent event deletion and ticket booking without a 500 error', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        const event = await insertEvent(prisma, { totalSeats: 10 });
+
+        const [delRes, bookRes] = await Promise.all([
+          request(built.app).delete(`/api/events/${event.id}`).set('Authorization', adminAuth),
+          request(built.app)
+            .post(`/api/events/${event.id}/book`)
+            .set('Authorization', userAuth)
+            .send({ tickets: 1 }),
+        ]);
+
+        expect(delRes.status).toBeLessThan(500);
+        expect(bookRes.status).toBeLessThan(500);
+        if (bookRes.status === 201) {
+          expect(delRes.status).toBe(409);
+          expect(await prisma.event.count({ where: { id: event.id } })).toBe(1);
+        } else {
+          expect(delRes.status).toBe(204);
+          expect(bookRes.status).toBe(404);
+        }
+      }
     });
   });
 });

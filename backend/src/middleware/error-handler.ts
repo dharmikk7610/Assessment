@@ -19,6 +19,40 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(new NotFoundError(`Route ${req.method} ${req.path} not found`, 'ROUTE_NOT_FOUND'));
 };
 
+function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): {
+  status: number;
+  body: ErrorBody;
+} | null {
+  switch (error.code) {
+    case 'P2002':
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: 'CONFLICT',
+            message: 'A record with the same unique value already exists',
+          },
+        },
+      };
+    case 'P2003':
+      return {
+        status: 409,
+        body: {
+          error: { code: 'CONFLICT', message: 'Operation conflicts with related records' },
+        },
+      };
+    case 'P2025':
+      return {
+        status: 404,
+        body: {
+          error: { code: 'NOT_FOUND', message: 'Requested resource was not found' },
+        },
+      };
+    default:
+      return null;
+  }
+}
+
 /**
  * Central error handler — the Express equivalent of a Spring @ControllerAdvice.
  * Express recognises it as an error handler because it declares four parameters.
@@ -44,12 +78,12 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     } else if (isJsonParseError(error)) {
       status = 400;
       body = { error: { code: 'INVALID_JSON', message: 'Request body contains invalid JSON' } };
-    } else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      // Fallback for races that slip past a service-level uniqueness pre-check
-      status = 409;
-      body = {
-        error: { code: 'CONFLICT', message: 'A record with the same unique value already exists' },
-      };
+    } else if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      const mapped = mapPrismaError(error);
+      if (mapped) {
+        status = mapped.status;
+        body = mapped.body;
+      }
     }
 
     if (status >= 500) {

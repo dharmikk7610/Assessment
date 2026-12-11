@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { paginationFields, uuidParamSchema } from './common.validators';
 
 const MAX_PRICE = 99_999_999.99; // fits DECIMAL(10,2)
-const MAX_SEATS = 1_000_000;
+/** Upper bound for an event's total seats; keeps values well inside PostgreSQL's INT range. */
+export const MAX_SEATS = 1_000_000;
 
 /** True when the number has at most two decimal places (tolerates float noise like 0.1 + 0.2). */
 const hasAtMostTwoDecimals = (value: number) =>
@@ -96,6 +97,17 @@ export const searchEventsQuerySchema = z
   );
 
 export const eventIdParamSchema = uuidParamSchema;
+
+/** Admin seat top-up. strictObject: availableSeats/totalSeats can never be set directly. */
+export const addSeatsSchema = z.strictObject({
+  seats: z
+    .number({ error: 'seats must be a number' })
+    .int('seats must be a whole number')
+    .min(1, 'seats must be at least 1')
+    .max(MAX_SEATS, `seats must be at most ${MAX_SEATS}`),
+});
+
+export type AddSeatsInput = z.output<typeof addSeatsSchema>;
 
 export type CreateEventInput = z.output<typeof createEventSchema>;
 export type UpdateEventInput = z.output<typeof updateEventSchema>;

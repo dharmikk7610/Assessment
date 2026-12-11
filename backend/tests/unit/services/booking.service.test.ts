@@ -84,4 +84,13 @@ describe('BookingService.book', () => {
       message: 'Only 3 seat(s) available',
     });
   });
+
+  it('maps USER_NOT_FOUND to 401', async () => {
+    const { service } = serviceReturning({ outcome: 'USER_NOT_FOUND' });
+
+    await expect(service.book('user-1', 'event-1', 1)).rejects.toMatchObject({
+      statusCode: 401,
+      code: 'USER_NOT_FOUND',
+    });
+  });
 });

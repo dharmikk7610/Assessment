@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AddSeatsOutcome,
   EventRecord,
   EventRepository,
   EventSearchCriteria,
@@ -52,6 +53,30 @@ export class InMemoryEventRepository implements EventRepository {
     this.lastSearchCriteria = criteria;
     const all = [...this.events.values()];
     return { items: all.slice(criteria.skip, criteria.skip + criteria.take), total: all.length };
+  }
+
+  async addSeats(
+    id: string,
+    seats: number,
+    maxTotalSeats: number,
+    now: Date,
+  ): Promise<AddSeatsOutcome> {
+    const existing = this.events.get(id);
+    if (!existing) return { outcome: 'EVENT_NOT_FOUND' };
+    if (existing.eventDateTime <= now) return { outcome: 'EVENT_STARTED' };
+    if (existing.totalSeats + seats > maxTotalSeats) return { outcome: 'SEAT_LIMIT_EXCEEDED' };
+    const updated = {
+      ...existing,
+      totalSeats: existing.totalSeats + seats,
+      availableSeats: existing.availableSeats + seats,
+    };
+    this.events.set(id, updated);
+    return { outcome: 'UPDATED', event: updated };
+  }
+
+  setAvailableSeats(eventId: string, availableSeats: number): void {
+    const existing = this.events.get(eventId);
+    if (existing) this.events.set(eventId, { ...existing, availableSeats });
   }
 
   setBookingCount(eventId: string, count: number): void {

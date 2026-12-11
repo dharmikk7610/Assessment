@@ -70,6 +70,37 @@ describe('errorHandler', () => {
     });
   });
 
+  it('maps a Prisma foreign-key constraint violation (P2003) to 409 CONFLICT', () => {
+    const prismaError = new Prisma.PrismaClientKnownRequestError('Foreign key constraint failed', {
+      code: 'P2003',
+      clientVersion: 'test',
+    });
+
+    const res = run(prismaError);
+
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({
+      error: {
+        code: 'CONFLICT',
+        message: 'Operation conflicts with related records',
+      },
+    });
+  });
+
+  it('maps a Prisma record-not-found error (P2025) to 404 NOT_FOUND', () => {
+    const prismaError = new Prisma.PrismaClientKnownRequestError('Record not found', {
+      code: 'P2025',
+      clientVersion: 'test',
+    });
+
+    const res = run(prismaError);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({
+      error: { code: 'NOT_FOUND', message: 'Requested resource was not found' },
+    });
+  });
+
   it('hides internal details of unexpected errors behind a generic 500 and logs them', () => {
     const res = run(new Error('connection string postgres://secret@db leaked'));
 

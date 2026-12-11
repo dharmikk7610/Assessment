@@ -1,4 +1,4 @@
-import type { Booking, PrismaClient } from '../generated/prisma/client';
+import { Prisma, type Booking, type PrismaClient } from '../generated/prisma/client';
 import { calculateTotalPrice } from '../utils/money';
 
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
@@ -36,6 +36,7 @@ export interface BookTicketsRequest {
 /** Explicit result instead of exceptions, so the service decides how each case maps to HTTP. */
 export type BookTicketsOutcome =
   | { outcome: 'BOOKED'; booking: BookingRecord }
+  | { outcome: 'USER_NOT_FOUND' }
   | { outcome: 'EVENT_NOT_FOUND' }
   | { outcome: 'EVENT_STARTED' }
   | { outcome: 'INSUFFICIENT_SEATS'; availableSeats: number };
@@ -93,9 +94,8 @@ export class PrismaBookingRepository implements BookingRepository {
    * waits for that lock, then RE-EVALUATES the WHERE clause against the committed row; if the
    * seats are gone it updates 0 rows. So a stale "seats available" read can never be acted on.
    *
-   * The decrement and the booking insert share one transaction: if the insert fails, the
-   * decrement rolls back (no partial bookings). The row lock is held until commit, so the
-   * price read below is the price at the moment the seats were claimed (price snapshot).
+   * The decrement and the booking insert share one transaction: if the insert fails (e.g. a
+   * deleted user causing FK violation P2003), the decrement rolls back cleanly (no partial bookings).
    */
   async bookTickets({
     userId,
@@ -103,42 +103,58 @@ export class PrismaBookingRepository implements BookingRepository {
     tickets,
     now,
   }: BookTicketsRequest): Promise<BookTicketsOutcome> {
-    return this.prisma.$transaction(async (tx) => {
-      const claimed = await tx.event.updateMany({
-        where: { id: eventId, availableSeats: { gte: tickets }, eventDateTime: { gt: now } },
-        data: { availableSeats: { decrement: tickets } },
-      });
-
-      if (claimed.count === 0) {
-        // Nothing was changed; work out why so the caller gets a precise error
-        const event = await tx.event.findUnique({
-          where: { id: eventId },
-          select: { eventDateTime: true, availableSeats: true },
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.event.updateMany({
+          where: { id: eventId, availableSeats: { gte: tickets }, eventDateTime: { gt: now } },
+          data: { availableSeats: { decrement: tickets } },
         });
-        if (!event) return { outcome: 'EVENT_NOT_FOUND' };
-        if (event.eventDateTime <= now) return { outcome: 'EVENT_STARTED' };
-        return { outcome: 'INSUFFICIENT_SEATS', availableSeats: event.availableSeats };
+
+        if (claimed.count === 0) {
+          // Nothing was changed; work out why so the caller gets a precise error
+          const event = await tx.event.findUnique({
+            where: { id: eventId },
+            select: { eventDateTime: true, availableSeats: true },
+          });
+          if (!event) return { outcome: 'EVENT_NOT_FOUND' };
+          if (event.eventDateTime <= now) return { outcome: 'EVENT_STARTED' };
+          return { outcome: 'INSUFFICIENT_SEATS', availableSeats: event.availableSeats };
+        }
+
+        const event = await tx.event.findUniqueOrThrow({
+          where: { id: eventId },
+          select: { ticketPrice: true },
+        });
+        const unitPrice = event.ticketPrice.toFixed(2);
+        const booking = await tx.booking.create({
+          data: {
+            userId,
+            eventId,
+            tickets,
+            unitPrice,
+            totalPrice: calculateTotalPrice(unitPrice, tickets),
+            bookingDateTime: now,
+          },
+          include: { event: { select: eventSummarySelect } },
+        });
+
+        return { outcome: 'BOOKED', booking: toRecord(booking) };
+      });
+    } catch (error) {
+      // If the user was deleted while holding a valid JWT, booking.create fails the user FK (P2003).
+      // The transaction has already rolled back the seat decrement; report USER_NOT_FOUND cleanly.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        const existingUser = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { id: true },
+        });
+        if (!existingUser) {
+          return { outcome: 'USER_NOT_FOUND' };
+        }
+        return { outcome: 'EVENT_NOT_FOUND' };
       }
-
-      const event = await tx.event.findUniqueOrThrow({
-        where: { id: eventId },
-        select: { ticketPrice: true },
-      });
-      const unitPrice = event.ticketPrice.toFixed(2);
-      const booking = await tx.booking.create({
-        data: {
-          userId,
-          eventId,
-          tickets,
-          unitPrice,
-          totalPrice: calculateTotalPrice(unitPrice, tickets),
-          bookingDateTime: now,
-        },
-        include: { event: { select: eventSummarySelect } },
-      });
-
-      return { outcome: 'BOOKED', booking: toRecord(booking) };
-    });
+      throw error;
+    }
   }
 
   /**
@@ -172,22 +188,22 @@ export class PrismaBookingRepository implements BookingRepository {
         include: { event: { select: eventSummarySelect } },
       });
 
+      if (!booking) return { outcome: 'BOOKING_NOT_FOUND' };
+
       if (cancelled.count === 0) {
         // Diagnose in this order so a non-owner never learns anything about the booking's state
-        if (!booking) return { outcome: 'BOOKING_NOT_FOUND' };
         if (booking.userId !== userId) return { outcome: 'NOT_OWNER' };
         if (booking.status === 'CANCELLED') return { outcome: 'ALREADY_CANCELLED' };
         return { outcome: 'EVENT_STARTED' };
       }
 
-      // count === 1 guarantees the booking exists; restore exactly the seats it held
-      const { eventId, tickets } = booking as NonNullable<typeof booking>;
+      // count === 1 guarantees the booking was updated by this transaction; restore its seats
       await tx.event.update({
-        where: { id: eventId },
-        data: { availableSeats: { increment: tickets } },
+        where: { id: booking.eventId },
+        data: { availableSeats: { increment: booking.tickets } },
       });
 
-      return { outcome: 'CANCELLED', booking: toRecord(booking as NonNullable<typeof booking>) };
+      return { outcome: 'CANCELLED', booking: toRecord(booking) };
     });
   }
 

@@ -5,6 +5,7 @@ import { authorize } from '../middleware/authorize';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate';
 import type { TokenService } from '../services/token.service';
 import {
+  addSeatsSchema,
   createEventSchema,
   eventIdParamSchema,
   listEventsQuerySchema,
@@ -28,6 +29,13 @@ export function createEventRouter(controller: EventController, tokens: TokenServ
   router.post('/', ...adminOnly, validateBody(createEventSchema), controller.create);
   router.put('/:id', ...adminOnly, validId, validateBody(updateEventSchema), controller.update);
   router.delete('/:id', ...adminOnly, validId, controller.remove);
+  router.post(
+    '/:id/add-seats',
+    ...adminOnly,
+    validId,
+    validateBody(addSeatsSchema),
+    controller.addSeats,
+  );
 
   return router;
 }

@@ -174,7 +174,7 @@ describe('POST /api/events/:id/book', () => {
       expect((await book('not-a-uuid', { tickets: 1 })).status).toBe(400);
     });
 
-    it('rolls back the seat decrement if the booking cannot be saved (no partial bookings)', async () => {
+    it('returns 401 USER_NOT_FOUND and rolls back seats if the user no longer exists', async () => {
       const event = await insertEvent(prisma, { totalSeats: 10 });
       const ghost = await createUserWithToken(prisma, built.tokens);
       // The token stays valid, but the booking insert will now violate the user foreign key —
@@ -183,9 +183,32 @@ describe('POST /api/events/:id/book', () => {
 
       const response = await book(event.id, { tickets: 3 }, ghost.authHeader);
 
-      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBe(401);
+      expect(response.body.error.code).toBe('USER_NOT_FOUND');
       expect(await seatsOf(event.id)).toBe(10);
       expect(await prisma.booking.count()).toBe(0);
+    });
+
+    it('rate-limits excessive booking requests with 429', async () => {
+      const limited = buildTestApp(prisma, {
+        bookingRateLimit: { windowMs: 60_000, limit: 2 },
+      }).app;
+      const event = await insertEvent(prisma, { totalSeats: 20 });
+
+      for (let i = 0; i < 2; i += 1) {
+        const ok = await request(limited)
+          .post(`/api/events/${event.id}/book`)
+          .set('Authorization', userAuth)
+          .send({ tickets: 1 });
+        expect(ok.status).toBe(201);
+      }
+
+      const blocked = await request(limited)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', userAuth)
+        .send({ tickets: 1 });
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
     });
 
     it('returns 401 without a token', async () => {
