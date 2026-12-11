@@ -24,5 +24,7 @@ export function getTestDatabaseUrl(): string {
 
 /** Deletes all rows (children first via CASCADE) so every test starts from a clean state. */
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE bookings, events, users RESTART IDENTITY CASCADE');
+  await prisma.$executeRawUnsafe(
+    'TRUNCATE TABLE audit_logs, bookings, events, users RESTART IDENTITY CASCADE',
+  );
 }

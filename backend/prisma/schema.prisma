@@ -25,6 +25,25 @@ enum BookingStatus {
   CANCELLED
 }
 
+enum AuditAction {
+  LOGIN_SUCCESS
+  LOGIN_FAILED
+  USER_REGISTERED
+  EVENT_CREATED
+  EVENT_UPDATED
+  EVENT_DELETED
+  SEATS_ADDED
+  BOOKING_CREATED
+  BOOKING_CANCELLED
+}
+
+enum AuditEntityType {
+  AUTH
+  USER
+  EVENT
+  BOOKING
+}
+
 model User {
   id        String   @id @default(uuid()) @db.Uuid
   name      String   @db.VarChar(100)
@@ -35,7 +54,8 @@ model User {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  bookings Booking[]
+  bookings  Booking[]
+  auditLogs AuditLog[]
 
   @@map("users")
 }
@@ -82,4 +102,24 @@ model Booking {
   @@index([userId, createdAt])
   @@index([eventId])
   @@map("bookings")
+}
+
+model AuditLog {
+  id         String          @id @default(uuid()) @db.Uuid
+  actorId    String?         @map("actor_id") @db.Uuid
+  actorEmail String?         @map("actor_email") @db.VarChar(255)
+  action     AuditAction
+  entityType AuditEntityType @map("entity_type")
+  entityId   String?         @map("entity_id") @db.VarChar(64)
+  metadata   Json?
+  ipAddress  String?         @map("ip_address") @db.VarChar(45)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
 }

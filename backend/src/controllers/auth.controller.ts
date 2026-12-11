@@ -11,12 +11,16 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   register: RequestHandler = async (req, res) => {
-    const user = await this.auth.register(req.body as RegisterInput);
+    const user = await this.auth.register(req.body as RegisterInput, {
+      ipAddress: req.ip ?? null,
+    });
     res.status(201).json({ user });
   };
 
   login: RequestHandler = async (req, res) => {
-    const result = await this.auth.login(req.body as LoginInput);
+    const result = await this.auth.login(req.body as LoginInput, {
+      ipAddress: req.ip ?? null,
+    });
     res.status(200).json(result);
   };
 }
