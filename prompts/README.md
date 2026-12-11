@@ -1,9 +1,11 @@
 # AI Conversation Exports
 
-This directory contains complete, unmodified exports of every AI session used
-during this assessment. Only credentials, personal information and local
-machine paths are redacted where necessary.
+This directory stores complete, unmodified exports of every AI session used during this assessment. Only actual credentials, secrets, and private machine paths should be redacted where necessary.
+
+## Exporting Session Logs
+
+Because external AI session histories (such as earlier Claude Code sessions) live outside this repository, export them manually into this directory using descriptive filenames (for example `01-backend-setup-and-auth.md`, `02-events-and-bookings.md`, `03-frontend-and-hardening.md`) and list them in the index below.
 
 | File | Tool | Scope |
 |------|------|-------|
-| _(added as sessions are exported)_ | Claude Code (Claude Opus 5.5) | |
+| _(Export your original AI session transcripts here)_ | Claude Code / Antigravity | Backend, Frontend, Hardening & Docs |
