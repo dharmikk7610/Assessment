@@ -40,8 +40,28 @@ export type BookTicketsOutcome =
   | { outcome: 'EVENT_STARTED' }
   | { outcome: 'INSUFFICIENT_SEATS'; availableSeats: number };
 
+export interface CancelBookingRequest {
+  bookingId: string;
+  userId: string;
+  now: Date;
+}
+
+export type CancelBookingOutcome =
+  | { outcome: 'CANCELLED'; booking: BookingRecord }
+  | { outcome: 'BOOKING_NOT_FOUND' }
+  | { outcome: 'NOT_OWNER' }
+  | { outcome: 'ALREADY_CANCELLED' }
+  | { outcome: 'EVENT_STARTED' };
+
+export interface PageRequest {
+  skip: number;
+  take: number;
+}
+
 export interface BookingRepository {
   bookTickets(request: BookTicketsRequest): Promise<BookTicketsOutcome>;
+  cancelBooking(request: CancelBookingRequest): Promise<CancelBookingOutcome>;
+  findByUser(userId: string, page: PageRequest): Promise<{ items: BookingRecord[]; total: number }>;
 }
 
 const eventSummarySelect = {
@@ -119,5 +139,72 @@ export class PrismaBookingRepository implements BookingRepository {
 
       return { outcome: 'BOOKED', booking: toRecord(booking) };
     });
+  }
+
+  /**
+   * Concurrency-safe cancellation, using the same pattern as booking:
+   *
+   *   UPDATE bookings SET status = 'CANCELLED'
+   *   WHERE id = $id AND user_id = $me AND status = 'CONFIRMED' AND <event starts after now>
+   *
+   * Only the request whose UPDATE changes a row restores seats, in the same transaction.
+   * A concurrent duplicate waits for the booking's row lock, re-checks status = 'CONFIRMED',
+   * finds it false and changes nothing — so seats are restored exactly once.
+   */
+  async cancelBooking({
+    bookingId,
+    userId,
+    now,
+  }: CancelBookingRequest): Promise<CancelBookingOutcome> {
+    return this.prisma.$transaction(async (tx) => {
+      const cancelled = await tx.booking.updateMany({
+        where: {
+          id: bookingId,
+          userId,
+          status: 'CONFIRMED',
+          event: { eventDateTime: { gt: now } },
+        },
+        data: { status: 'CANCELLED' },
+      });
+
+      const booking = await tx.booking.findUnique({
+        where: { id: bookingId },
+        include: { event: { select: eventSummarySelect } },
+      });
+
+      if (cancelled.count === 0) {
+        // Diagnose in this order so a non-owner never learns anything about the booking's state
+        if (!booking) return { outcome: 'BOOKING_NOT_FOUND' };
+        if (booking.userId !== userId) return { outcome: 'NOT_OWNER' };
+        if (booking.status === 'CANCELLED') return { outcome: 'ALREADY_CANCELLED' };
+        return { outcome: 'EVENT_STARTED' };
+      }
+
+      // count === 1 guarantees the booking exists; restore exactly the seats it held
+      const { eventId, tickets } = booking as NonNullable<typeof booking>;
+      await tx.event.update({
+        where: { id: eventId },
+        data: { availableSeats: { increment: tickets } },
+      });
+
+      return { outcome: 'CANCELLED', booking: toRecord(booking as NonNullable<typeof booking>) };
+    });
+  }
+
+  async findByUser(
+    userId: string,
+    { skip, take }: PageRequest,
+  ): Promise<{ items: BookingRecord[]; total: number }> {
+    const [bookings, total] = await this.prisma.$transaction([
+      this.prisma.booking.findMany({
+        where: { userId },
+        include: { event: { select: eventSummarySelect } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take,
+      }),
+      this.prisma.booking.count({ where: { userId } }),
+    ]);
+    return { items: bookings.map(toRecord), total };
   }
 }

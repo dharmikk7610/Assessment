@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { paginationFields, uuidParamSchema } from './common.validators';
 
 const MAX_PRICE = 99_999_999.99; // fits DECIMAL(10,2)
 const MAX_SEATS = 1_000_000;
@@ -56,9 +57,8 @@ export const updateEventSchema = z
   .partial()
   .refine((update) => Object.keys(update).length > 0, 'At least one field must be provided');
 
-const paginationFields = {
-  page: z.coerce.number().int().min(1, 'page must be at least 1').default(1),
-  limit: z.coerce.number().int().min(1).max(100, 'limit must be at most 100').default(10),
+const eventPaginationFields = {
+  ...paginationFields,
   // z.coerce.boolean() would turn the string "false" into true, so map the two strings explicitly
   includePast: z
     .enum(['true', 'false'], { error: 'includePast must be true or false' })
@@ -66,7 +66,7 @@ const paginationFields = {
     .transform((value) => value === 'true'),
 };
 
-export const listEventsQuerySchema = z.object(paginationFields);
+export const listEventsQuerySchema = z.object(eventPaginationFields);
 
 const optionalText = (max: number) => z.string().trim().min(1).max(max).optional();
 const optionalPrice = (field: string) =>
@@ -74,7 +74,7 @@ const optionalPrice = (field: string) =>
 
 export const searchEventsQuerySchema = z
   .object({
-    ...paginationFields,
+    ...eventPaginationFields,
     name: optionalText(150),
     venue: optionalText(150),
     category: optionalText(50),
@@ -95,7 +95,7 @@ export const searchEventsQuerySchema = z
     { message: 'minPrice must be less than or equal to maxPrice', path: ['minPrice'] },
   );
 
-export const eventIdParamSchema = z.object({ id: z.uuid('id must be a valid UUID') });
+export const eventIdParamSchema = uuidParamSchema;
 
 export type CreateEventInput = z.output<typeof createEventSchema>;
 export type UpdateEventInput = z.output<typeof updateEventSchema>;
