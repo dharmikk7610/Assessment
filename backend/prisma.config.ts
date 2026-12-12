@@ -4,6 +4,19 @@
 import 'dotenv/config';
 import { defineConfig } from 'prisma/config';
 
+function getMigrationUrl(): string | undefined {
+  if (process.env['DIRECT_URL']) {
+    return process.env['DIRECT_URL'];
+  }
+  const url = process.env['DATABASE_URL'];
+  if (!url) {
+    return undefined;
+  }
+  // Neon PgBouncer pooler endpoints do not retain session advisory locks across transactions;
+  // automatically use the direct endpoint for Prisma migrations unless DIRECT_URL is provided.
+  return url.replace('-pooler.', '.');
+}
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
@@ -11,6 +24,6 @@ export default defineConfig({
     seed: 'tsx prisma/seed.ts',
   },
   datasource: {
-    url: process.env['DATABASE_URL'],
+    url: getMigrationUrl(),
   },
 });
