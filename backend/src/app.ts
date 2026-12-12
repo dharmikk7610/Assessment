@@ -47,7 +47,15 @@ export function createApp(deps: AppDependencies): Express {
 
   app.use(helmet());
   // An allowlist (not a single string) makes cors omit the header for unknown origins
-  const allowedOrigins = deps.corsOrigin.split(',').map((origin) => origin.trim());
+  const allowedOrigins = deps.corsOrigin
+    .split(',')
+    .map((origin) =>
+      origin
+        .trim()
+        .replace(/^['"]|['"]$/g, '')
+        .replace(/\/+$/, ''),
+    )
+    .filter(Boolean);
   app.use(cors({ origin: allowedOrigins }));
   app.use(express.json({ limit: '100kb' }));
   app.use(pinoHttp({ logger: deps.logger }));
