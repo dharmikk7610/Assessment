@@ -62,6 +62,7 @@ flowchart LR
 - [Database Schema & Constraints](DATABASE_DESIGN.md)
 - [API Reference](API_DOCUMENTATION.md)
 - [Testing Guide & Verified Coverage](TESTING.md)
+- [AI Usage Documentation](AI_USAGE.md)
 
 ---
 
@@ -136,3 +137,42 @@ docker compose up -d --build
 - **Screenshots:** Visual screenshots of the running UI should be captured locally (`http://localhost:8088` or `http://localhost:5173`) prior to submission.
 - **Single-Instance Rate Limiting:** `RateLimitingFilter` tracks windows in a local `ConcurrentHashMap`; multi-replica cloud deployments should back buckets with a shared store such as Redis.
 - **Browser E2E & Cloud Smoke Checks:** Frontend automated tests mock API responses in Vitest rather than driving Playwright against a live backend, and live cloud deployment URLs should be smoke-tested after environment provisioning.
+
+---
+
+## My AI Usage
+
+For full details, verification logs, and session context, see [AI_USAGE.md](AI_USAGE.md).
+
+### A. AI Tools Used
+Only the following AI tools were used while designing, implementing, debugging, and documenting this project:
+- **ChatGPT:** Used outside the repository to clarify backend design concepts, edge cases, and Spring Boot / PostgreSQL / concurrency behavior.
+- **Claude:** Used in earlier sessions for initial TDD task breakdown, validator/service scaffolding, and unit/integration test drafting prior to the Spring Boot backend migration.
+- **Gemini (Antigravity):** Used for codebase auditing, React 19 UI and Admin Dashboard refactoring, migrating the backend incrementally to Java 17 / Spring Boot 3.5 (`backend-spring/`), diagnosing Docker/Render/Neon issues, and updating project documentation.
+
+### B. How I Used AI
+- **Understanding Requirements & Architecture:** Broke down ticket-booking rules (price snapshots, pre-start cancellation, deleted-user JWTs, seat limits) and reviewed the `Controller → Service → Repository` layered architecture with DTO boundaries (`StrictRequest`).
+- **Spring Boot, Security, JPA & PostgreSQL:** Generated initial scaffolding for Spring Security (`JwtService`, `JwtAuthenticationFilter`, `RateLimitingFilter`), Flyway SQL migrations (`V1`–`V3`), JPA specifications (`LikePatternHelper`), and typed aggregate projections (`AdminService`).
+- **Automated Testing:** Drafted Red → Green → Refactor test cases across JUnit 5, Mockito, `@WebMvcTest`, PostgreSQL Testcontainers (including multi-threaded oversell and concurrent cancel checks), and React Testing Library / Vitest.
+- **Frontend Review:** Reviewed React 19 context/route guards (`AuthContext`, `ProtectedRoute`, `AdminRoute`), typed Axios client (`apiClient`), and responsive Tailwind admin tables.
+- **Debugging & Infrastructure:** Investigated Hibernate schema validation errors, Flyway baseline behavior on Neon, JDBC URL parsing (`DatabaseUrlEnvironmentPostProcessor`), local Windows port conflicts (`:8080` / `:8090`), and Docker Compose / Nginx reverse-proxy setup.
+- **What I Decided & Controlled Myself:** Enforced keeping Spring Boot modular without over-engineering, chose deadlock-ordered `PESSIMISTIC_WRITE` row locking (`bookings -> events`), preserved exact JSON API compatibility with the React frontend, rejected unverified claims/metrics, and explicitly audited weaknesses rather than hiding gaps.
+
+### C. Human Review and Responsibility
+- AI-generated code and configuration were **not accepted blindly**; every file was inspected against project requirements and Incubyte coding standards.
+- Edge cases (such as fractional ticket inputs `"tickets": 1.5`, deleted users presenting valid JWTs, `LIKE` wildcard `%`/`_` escaping, and locking order) were verified explicitly with unit, slice, or PostgreSQL Testcontainers tests.
+- All automated checks that are reported (`./mvnw.cmd clean test`, Vitest `npm test`, `tsc -b`, `eslint`, `prettier --check`, local Vite proxy, and Docker Compose builds) were executed directly to validate behavior; items not yet run against live cloud infrastructure (such as live Render/Vercel runtime after commit `5939cc2`) are explicitly marked unverified rather than assumed.
+- Incorrect or incomplete AI-generated output was caught and fixed before acceptance (examples are documented below). I take full ownership of the final codebase, security, correctness, and maintainability.
+
+### D. Reflection: How AI Impacted My Workflow
+- **Speed & Exploration:** AI significantly accelerated boilerplate-heavy parts of the React SaaS dashboard, DTO mapping, and Spring Boot migration while helping me explore unfamiliar Spring Boot 3.5 / Hibernate 6 / Testcontainers mechanics quickly.
+- **Limitations Encountered:** AI suggestions missed several subtle runtime failures until real tests and container runs caught them — including `@ConditionalOnBean(UserRepository.class)` evaluating too early on a `@Configuration` class (`AdminSeedRunner`), Hibernate `@Email` validating untrimmed strings before service normalization, `AuditLogService` keeping sensitive keys as `"[REDACTED]"` instead of omitting them, Mockito returning `null` when `.save()` wasn't stubbed, and `application-prod.yml` failing on Render's `postgresql://` `DATABASE_URL` and Neon's existing custom enum types.
+- **Why Engineering Judgment Matters:** AI can write plausible-looking code quickly, but verifying lock behavior under real concurrency, protecting secrets, testing negative paths, and honestly auditing what is or isn't verified remains strictly the developer's responsibility.
+
+### Git Co-Author Policy & History Note
+- **Existing History (`520b817` – `f5e7c5b`):** Existing commits were preserved intact without rewriting, amending, or fabricating historical metadata. Those commits do not currently include `Co-authored-by:` trailers (earlier AI attribution trailers were stripped prior to establishing this policy).
+- **Future AI-Assisted Commits:** A reusable commit template ([`.gitmessage`](.gitmessage)) has been added at the repository root. Enable it locally with:
+  ```bash
+  git config commit.template .gitmessage
+  ```
+  All future AI-assisted commits will include two blank lines followed by a truthful `Co-authored-by:` trailer using verified tool attribution only when that tool genuinely contributed.

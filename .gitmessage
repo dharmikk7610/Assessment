@@ -1,0 +1,19 @@
+<type>(<scope>): <short imperative summary, max 72 chars>
+# Types: feat | fix | test | refactor | docs | chore | ci | build
+
+# Why and what was implemented (focus on behavior, edge cases, and trade-offs):
+# - 
+
+# Verification performed (list actual commands and observed results):
+# - 
+
+# Optional AI contribution note (remove or leave omitted if no AI was used):
+# - 
+
+
+# Add Co-authored-by trailers below ONLY for AI tools that genuinely contributed
+# to this commit, keeping two blank lines above the trailer block.
+# Verify exact tool names and official noreply emails before uncommenting:
+# Co-authored-by: ChatGPT <verified-email>
+# Co-authored-by: Claude <verified-email>
+# Co-authored-by: Gemini <verified-email>
