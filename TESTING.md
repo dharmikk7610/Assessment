@@ -36,9 +36,11 @@ npm run build       # Vite production bundle
 
 ## 3. Verified Execution Summary
 
-### Spring Boot Backend (`./mvnw.cmd clean test`, 18 test classes — **40 / 40 PASS**)
+### Spring Boot Backend (`./mvnw.cmd clean test`, 20 test classes — **43 / 43 PASS**)
 | Test Class | Scope | Result |
 |---|---|---|
+| `DatabaseUrlEnvironmentPostProcessorTest` | Normalizes `postgres://`/`postgresql://` `DATABASE_URL` into JDBC + decoded credentials | 2 / 2 PASS |
+| `LegacyPrismaMigrationIntegrationTest` | Verifies Flyway V3 schema compatibility against `postgres:16-alpine` preserving existing rows | 1 / 1 PASS |
 | `JwtServiceTest` | HS256 signing, clock expiration, `alg=none`/tamper rejection, weak secret fail-fast | 4 / 4 PASS |
 | `RateLimitingFilterTest` | Fixed-window IP throttling, `429 Retry-After`, window reset | 1 / 1 PASS |
 | `AuthServiceTest` | Email normalization, `Role.USER` forcing, `409 EMAIL_TAKEN`, uniform `401`, audit logging | 3 / 3 PASS |
@@ -58,11 +60,11 @@ npm run build       # Vite production bundle
 | `AdminIntegrationTest` | Real PostgreSQL KPIs, `sold_out` filter, user spend, booking UUID search, audit log filtering | 1 / 1 PASS |
 | `SecurityHardeningIntegrationTest` | Security headers, strict CORS allowlist, concurrent `DELETE` vs `book` referential safety | 2 / 2 PASS |
 
-### Fresh Backend JaCoCo Coverage (`target/site/jacoco/jacoco.csv`, 99 classes)
-- **Instructions:** `87.21%` (`5318 / 6098`)
-- **Lines:** `87.62%` (`1161 / 1325`)
-- **Methods:** `89.54%` (`351 / 392`)
-- **Branches:** `60.94%` (`234 / 384`)
+### Fresh Backend JaCoCo Coverage (`target/site/jacoco/jacoco.csv`, 100 classes)
+- **Instructions:** `87.43%` (`5514 / 6307`)
+- **Lines:** `87.94%` (`1203 / 1368`)
+- **Methods:** `89.42%` (`355 / 397`)
+- **Branches:** `60.88%` (`263 / 432`)
 
 ### Frontend Checks (`npm test` + static/build checks)
 - **Vitest + React Testing Library:** **20 / 20 test files, 79 / 79 tests passed**
