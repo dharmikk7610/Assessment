@@ -125,16 +125,32 @@ docker compose up -d --build
 
 | Component | Command | Observed Result |
 |---|---|---|
-| Spring Boot Unit + Integration (`Testcontainers`) | `cd backend-spring && ./mvnw.cmd clean test` | **43 / 43 tests passed** (20 test classes, 0 failures) |
-| Spring Boot JaCoCo Coverage | `target/site/jacoco/jacoco.csv` (`100` classes) | **87.43% Instructions, 87.94% Lines, 89.42% Methods, 60.88% Branches** |
+| Spring Boot Unit + Integration (`Testcontainers`) | `cd backend-spring && ./mvnw.cmd clean test` | **47 / 47 tests passed** (23 test classes, 0 failures) |
+| Spring Boot JaCoCo Coverage | `target/site/jacoco/jacoco.csv` (`101` classes) | **89.72% Instructions, 90.16% Lines, 91.23% Methods, 63.90% Branches** |
 | Frontend Unit & Component Suite | `cd frontend && npm test` | **79 / 79 tests passed** (20 test files) |
 | Frontend Typecheck / Lint / Format / Build | `tsc -b`, `eslint .`, `prettier --check .`, `vite build` | **All passed (0 errors)** |
 
 ---
 
-## 8. Known Limitations
+## 8. Application Screenshots
 
-- **Screenshots:** Visual screenshots of the running UI should be captured locally (`http://localhost:8088` or `http://localhost:5173`) prior to submission.
+### Events Discovery Dashboard & Filters
+![StagePass Events Discovery Dashboard](docs/screenshots/events-dashboard.jpg)
+
+### Event Details & Ticket Booking
+![StagePass Event Details and Booking](docs/screenshots/event-booking.png)
+
+### Admin Overview Dashboard (PostgreSQL KPIs, Charts & Audit Feed)
+![StagePass Admin Overview Dashboard](docs/screenshots/admin-overview.png)
+
+### Admin Events Management
+![StagePass Admin Events Management](docs/screenshots/admin-events.png)
+
+---
+
+## 9. Known Limitations
+
+- **External Prompt Exports:** This repository includes the full unedited Antigravity (Gemini) session log in [`prompts/`](prompts/). Any earlier standalone ChatGPT or Claude web sessions run outside the IDE require manual export into `prompts/` before final submission.
 - **Single-Instance Rate Limiting:** `RateLimitingFilter` tracks windows in a local `ConcurrentHashMap`; multi-replica cloud deployments should back buckets with a shared store such as Redis.
 - **Browser E2E & Cloud Smoke Checks:** Frontend automated tests mock API responses in Vitest rather than driving Playwright against a live backend, and live cloud deployment URLs should be smoke-tested after environment provisioning.
 
@@ -142,7 +158,7 @@ docker compose up -d --build
 
 ## My AI Usage
 
-For full details, verification logs, and session context, see [AI_USAGE.md](AI_USAGE.md).
+For full details, verification logs, and session context, see [AI_USAGE.md](AI_USAGE.md) and the exported session log directory [`prompts/`](prompts/).
 
 ### A. AI Tools Used
 Only the following AI tools were used while designing, implementing, debugging, and documenting this project:

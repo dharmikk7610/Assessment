@@ -27,9 +27,9 @@ AI tools assisted across the following concrete project activities (with human d
 
 ---
 
-## 3. Representative Prompts
+## 3. Representative Prompts & Unedited Session Logs
 
-Complete chat exports from earlier external **ChatGPT** and **Claude** sessions are not archived in this repository, so historical prompts from those tools are not fabricated or reconstructed here.
+The complete, unedited Antigravity (**Gemini**) conversation log from this project is archived in [`prompts/antigravity-gemini-session.jsonl`](prompts/antigravity-gemini-session.jsonl) (with only credentials, tokens, database host/user identifiers, and local machine paths redacted; see [`prompts/README.md`](prompts/README.md)). Complete chat exports from earlier external **ChatGPT** and **Claude** sessions were run outside the IDE and are not archived here unless manually exported, so historical prompts from those tools are not fabricated or reconstructed.
 
 Observed task prompts from the Spring Boot migration and verification workflow in this workspace include:
 - Phased Java 17 / Spring Boot 3 migration request specifying strict Red → Green → Refactor execution, API compatibility preservation, and phase-by-phase approval before code edits.
@@ -41,7 +41,7 @@ Observed task prompts from the Spring Boot migration and verification workflow i
 ## 4. Human Verification
 
 Every module, test, and configuration change went through verification before being kept:
-- **Backend Automated Verification:** Executed `./mvnw.cmd clean test` (`43 / 43` tests passing across 20 test classes, including multi-threaded Testcontainers PostgreSQL booking/cancellation concurrency and legacy enum migration tests) with JaCoCo reporting (`87.43%` instructions, `87.94%` lines, `89.42%` methods, `60.88%` branches across `100` classes).
+- **Backend Automated Verification:** Executed `./mvnw.cmd clean test` (**47 / 47** tests passing across **23** test classes, including multi-threaded Testcontainers PostgreSQL booking/cancellation concurrency and legacy enum migration tests) with JaCoCo reporting (**89.72%** instructions, **90.16%** lines, **91.23%** methods, **63.90%** branches across **101** classes).
 - **Frontend Automated Verification:** Executed `npm test` (`79 / 79` Vitest tests across `20` files), `tsc -b`, `eslint .`, `prettier --check .`, and `vite build`.
 - **Runtime Verification:** Verified local Vite proxy (`:5173`) → Spring Boot JAR (`:8081`) → PostgreSQL end-to-end flows and Docker Compose Nginx (`:8088`) container startup/healthchecks.
 - **Manual Scrutiny:** Confirmed password hashes never appear in API payloads, fractional ticket quantities (`1.5`) fail `400`, deleted-user valid JWTs return `401 USER_NOT_FOUND`, and cloud Render/Vercel live status after commit `5939cc2` was explicitly marked unverified rather than assumed.

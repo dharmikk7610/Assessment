@@ -36,13 +36,16 @@ npm run build       # Vite production bundle
 
 ## 3. Verified Execution Summary
 
-### Spring Boot Backend (`./mvnw.cmd clean test`, 20 test classes — **43 / 43 PASS**)
+### Spring Boot Backend (`./mvnw.cmd clean test`, 23 test classes — **47 / 47 PASS**)
 | Test Class | Scope | Result |
 |---|---|---|
+| `AdminSeedRunnerTest` | Default admin startup seeding idempotency & RBAC role | 1 / 1 PASS |
 | `DatabaseUrlEnvironmentPostProcessorTest` | Normalizes `postgres://`/`postgresql://` `DATABASE_URL` into JDBC + decoded credentials | 2 / 2 PASS |
 | `LegacyPrismaMigrationIntegrationTest` | Verifies Flyway V3 schema compatibility against `postgres:16-alpine` preserving existing rows | 1 / 1 PASS |
+| `CustomUserDetailsServiceTest` | UserDetails lookup & missing user exception handling | 1 / 1 PASS |
 | `JwtServiceTest` | HS256 signing, clock expiration, `alg=none`/tamper rejection, weak secret fail-fast | 4 / 4 PASS |
-| `RateLimitingFilterTest` | Fixed-window IP throttling, `429 Retry-After`, window reset | 1 / 1 PASS |
+| `RateLimitingFilterTest` | Fixed-window IP throttling, trailing-slash normalization, `429 Retry-After`, window reset | 1 / 1 PASS |
+| `GlobalExceptionHandlerTest` | `409 RESOURCE_BUSY` lock contention handling, constraint leaf field extraction, `403`/`404`/`500` mapping | 2 / 2 PASS |
 | `AuthServiceTest` | Email normalization, `Role.USER` forcing, `409 EMAIL_TAKEN`, uniform `401`, audit logging | 3 / 3 PASS |
 | `EventServiceTest` | Duplicate event code, past date guard, started event update guard, delete w/ bookings, seat cap | 4 / 4 PASS |
 | `BookingServiceTest` | `BigDecimal` snapshot math, deleted-user `401`, insufficient seats, ownership & double-cancel guards | 3 / 3 PASS |
@@ -55,16 +58,16 @@ npm run build       # Vite production bundle
 | `PersistenceAndConstraintsTest` | Flyway V1/V2 + Hibernate validation, unique constraints, PostgreSQL `CHECK` constraints, JSONB | 3 / 3 PASS |
 | `EventBookingApplicationTests` | Full Spring Boot context + Testcontainers Postgres startup | 1 / 1 PASS |
 | `AuthIntegrationTest` | End-to-end register/login, role elevation immunity, sensitive audit key stripping | 2 / 2 PASS |
-| `EventIntegrationTest` | End-to-end CRUD, escaped `100%` LIKE search, 5-thread concurrent `add-seats` atomicity | 1 / 1 PASS |
-| `BookingIntegrationTest` | Snapshot immutability, deleted-user JWT `401`, 6-thread oversell prevention, 4-thread single restore | 2 / 2 PASS |
+| `EventIntegrationTest` | End-to-end CRUD, escaped `100%` LIKE search, empty `PUT`/duplicate code rejection, 5-thread `add-seats` atomicity | 1 / 1 PASS |
+| `BookingIntegrationTest` | Snapshot immutability, deleted-user JWT `401`, non-owner `403`, post-start `409`, 6-thread oversell prevention, 4-thread single restore | 2 / 2 PASS |
 | `AdminIntegrationTest` | Real PostgreSQL KPIs, `sold_out` filter, user spend, booking UUID search, audit log filtering | 1 / 1 PASS |
 | `SecurityHardeningIntegrationTest` | Security headers, strict CORS allowlist, concurrent `DELETE` vs `book` referential safety | 2 / 2 PASS |
 
-### Fresh Backend JaCoCo Coverage (`target/site/jacoco/jacoco.csv`, 100 classes)
-- **Instructions:** `87.43%` (`5514 / 6307`)
-- **Lines:** `87.94%` (`1203 / 1368`)
-- **Methods:** `89.42%` (`355 / 397`)
-- **Branches:** `60.88%` (`263 / 432`)
+### Fresh Backend JaCoCo Coverage (`target/site/jacoco/jacoco.csv`, 101 classes)
+- **Instructions:** `89.72%` (`5734 / 6391`)
+- **Lines:** `90.16%` (`1246 / 1382`)
+- **Methods:** `91.23%` (`364 / 399`)
+- **Branches:** `63.90%` (`285 / 446`)
 
 ### Frontend Checks (`npm test` + static/build checks)
 - **Vitest + React Testing Library:** **20 / 20 test files, 79 / 79 tests passed**
