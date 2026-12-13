@@ -321,15 +321,15 @@ public class AdminService {
         return new PaginatedResponse<>(items, PaginationMeta.from(page));
     }
 
-    private static List<BookingsOverTimePointDto> buildTimeline(List<Booking> bookings) {
+    private static List<BookingsOverTimePointDto> buildTimeline(List<BookingRepository.TimelineRow> rows) {
         Map<String, TimelineBucket> buckets = new TreeMap<>();
-        for (Booking booking : bookings) {
-            String dateKey = ISO_DATE.format(booking.getBookingDateTime());
+        for (BookingRepository.TimelineRow row : rows) {
+            String dateKey = ISO_DATE.format(row.bookingDateTime());
             TimelineBucket bucket = buckets.computeIfAbsent(dateKey, k -> new TimelineBucket());
-            if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            if (row.status() == BookingStatus.CONFIRMED) {
                 bucket.confirmedBookings++;
-                bucket.tickets += booking.getTickets();
-                bucket.revenue = bucket.revenue.add(booking.getTotalPrice());
+                bucket.tickets += row.tickets();
+                bucket.revenue = bucket.revenue.add(row.totalPrice());
             } else {
                 bucket.cancelledBookings++;
             }

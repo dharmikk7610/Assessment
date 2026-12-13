@@ -58,12 +58,16 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         }
 
         Instant now = clock.instant();
-        if (counters.size() > MAX_TRACKED_KEYS) {
+        if (counters.size() >= MAX_TRACKED_KEYS) {
             evictExpired(now);
         }
 
         String clientIp = request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
         String key = bucket.name() + ":" + clientIp;
+        if (counters.size() >= MAX_TRACKED_KEYS && !counters.containsKey(key)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         AttemptResult result = counters
                 .compute(key, (k, existing) -> advanceCounter(existing, now))
                 .recordAttempt(now, window, bucket.limit());
@@ -88,13 +92,14 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         if (!"POST".equalsIgnoreCase(method) || uri == null) {
             return null;
         }
-        if ("/api/auth/login".equals(uri) || "/api/auth/register".equals(uri)) {
+        String normalizedUri = uri.length() > 1 && uri.endsWith("/") ? uri.substring(0, uri.length() - 1) : uri;
+        if ("/api/auth/login".equals(normalizedUri) || "/api/auth/register".equals(normalizedUri)) {
             return new BucketSpec("auth", authMaxRequests);
         }
-        if (uri.startsWith("/api/events/") && uri.endsWith("/book")) {
+        if (normalizedUri.startsWith("/api/events/") && normalizedUri.endsWith("/book")) {
             return new BucketSpec("booking_mutation", mutationMaxRequests);
         }
-        if (uri.startsWith("/api/bookings/") && uri.endsWith("/cancel")) {
+        if (normalizedUri.startsWith("/api/bookings/") && normalizedUri.endsWith("/cancel")) {
             return new BucketSpec("booking_mutation", mutationMaxRequests);
         }
         return null;

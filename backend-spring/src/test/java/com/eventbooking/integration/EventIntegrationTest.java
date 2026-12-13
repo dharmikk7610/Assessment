@@ -129,6 +129,21 @@ class EventIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.event.venue").value("Grand Ballroom"));
 
+        // Empty update rejected (400) & duplicate eventCode rejected (409)
+        mockMvc.perform(put("/api/events/" + eventId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(put("/api/events/" + eventId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventCode\":\"JAZZ-2030\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("DUPLICATE_EVENT_CODE"));
+
         // Concurrent add-seats (5 parallel requests of +10 seats -> must become 50 + 50 = 100)
         ExecutorService executor = Executors.newFixedThreadPool(5);
         List<Callable<Integer>> tasks = new ArrayList<>();

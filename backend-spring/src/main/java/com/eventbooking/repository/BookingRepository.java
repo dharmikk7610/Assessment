@@ -41,6 +41,8 @@ public interface BookingRepository
 
     record UserConfirmedStatsAggregate(long confirmedBookingsCount, BigDecimal totalSpent) {}
 
+    record TimelineRow(Instant bookingDateTime, BookingStatus status, Integer tickets, BigDecimal totalPrice) {}
+
     long countByEventId(UUID eventId);
 
     @EntityGraph(attributePaths = {"event"})
@@ -84,11 +86,14 @@ public interface BookingRepository
     List<EventPopularityAggregate> findTopEventPopularity(Pageable pageable);
 
     @Query("""
-            select b from Booking b
+            select new com.eventbooking.repository.BookingRepository$TimelineRow(
+                b.bookingDateTime, b.status, b.tickets, b.totalPrice
+            )
+            from Booking b
             where b.bookingDateTime >= :since
             order by b.bookingDateTime asc
             """)
-    List<Booking> findSinceBookingDateTime(@Param("since") Instant since);
+    List<TimelineRow> findSinceBookingDateTime(@Param("since") Instant since);
 
     @Query("""
             select new com.eventbooking.repository.BookingRepository$EventStatsAggregate(

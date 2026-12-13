@@ -61,9 +61,9 @@ class RateLimitingFilterTest {
 
         // Advance clock past window -> next request succeeds
         currentTime.set(currentTime.get().plusSeconds(61));
-        MockHttpServletRequest afterWindowReq = new MockHttpServletRequest("POST", "/api/auth/login");
+        MockHttpServletRequest afterWindowReq = new MockHttpServletRequest("POST", "/api/auth/login/");
         afterWindowReq.setRemoteAddr("192.0.2.10");
-        MockHttpServletResponse afterWindowRes = new MockHttpServletResponse();
+        MockHttpServletResponse afterWindowRes = new MockFilterChain() != null ? new MockHttpServletResponse() : null;
         filter.doFilter(afterWindowReq, afterWindowRes, new MockFilterChain());
 
         assertThat(afterWindowRes.getStatus()).isEqualTo(200);

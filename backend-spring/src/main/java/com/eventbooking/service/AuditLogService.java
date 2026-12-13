@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class AuditLogService {
 
+    private static final int MAX_IP_LENGTH = 45;
     private static final Set<String> SENSITIVE_KEY_FRAGMENTS =
             Set.of("password", "token", "secret", "authorization", "cookie");
 
@@ -32,7 +33,11 @@ public class AuditLogService {
             Map<String, Object> metadata,
             String ipAddress) {
         Map<String, Object> sanitized = sanitizeMetadata(metadata);
-        AuditLog log = new AuditLog(actor, actorEmail, action, entityType, entityId, sanitized, ipAddress);
+        String safeIp =
+                ipAddress != null && ipAddress.length() > MAX_IP_LENGTH
+                        ? ipAddress.substring(0, MAX_IP_LENGTH)
+                        : ipAddress;
+        AuditLog log = new AuditLog(actor, actorEmail, action, entityType, entityId, sanitized, safeIp);
         auditLogRepository.save(log);
     }
 

@@ -151,6 +151,38 @@ class BookingIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("ALREADY_CANCELLED"));
+
+        // Another user cannot cancel someone else's confirmed booking (403 NOT_BOOKING_OWNER)
+        User secondUser = userRepository.save(
+                new User("Ravi", "ravi@example.com", passwordEncoder.encode("UserPass2"), Role.USER));
+        String secondToken = jwtService.generateToken(secondUser.getId(), Role.USER);
+
+        MvcResult secondBookResult = mockMvc.perform(post("/api/events/" + event.getId() + "/book")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tickets\":1}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String confirmedBookingId = objectMapper
+                .readTree(secondBookResult.getResponse().getContentAsString())
+                .get("booking")
+                .get("id")
+                .asText();
+
+        mockMvc.perform(post("/api/bookings/" + confirmedBookingId + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("NOT_BOOKING_OWNER"));
+
+        // Already-started event booking cannot be cancelled (409 EVENT_STARTED)
+        jdbcTemplate.update(
+                "UPDATE events SET event_date_time = ? WHERE id = ?",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(600)),
+                event.getId());
+        mockMvc.perform(post("/api/bookings/" + confirmedBookingId + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("EVENT_STARTED"));
     }
 
     @Test
