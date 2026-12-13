@@ -1,0 +1,13 @@
+spring:
+  flyway:
+    enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+app:
+  jwt:
+    secret: integration-test-jwt-secret-key-at-least-32-characters
+    expires-in-ms: 3600000
+  rate-limit:
+    enabled: false

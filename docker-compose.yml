@@ -1,69 +1,57 @@
+name: ticketing-spring
+
 services:
-  postgres:
+  postgres-spring:
     image: postgres:16-alpine
-    container_name: ticketing-postgres
+    container_name: ticketing-spring-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-ticketing}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketing_dev_password}
-      POSTGRES_DB: ticketing
+      POSTGRES_DB: ${POSTGRES_DB:-ticketing_spring}
     ports:
-      # Host port 5434 avoids clashing with a locally installed PostgreSQL on 5432/5433
-      - "${POSTGRES_HOST_PORT:-5434}:5432"
+      - "${POSTGRES_HOST_PORT:-5435}:5432"
     volumes:
-      - ticketing-pgdata:/var/lib/postgresql/data
-      # Runs once on first container start: creates the separate test database
-      - ./docker/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/01-init-test-db.sql:ro
+      - ticketing-spring-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d ticketing"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB:-ticketing_spring}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  migrate:
+  backend-spring:
     build:
-      context: ./backend
-      target: builder
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-ticketing}:${POSTGRES_PASSWORD:-ticketing_dev_password}@postgres:5432/ticketing?schema=public
-    command: ["npx", "prisma", "migrate", "deploy"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
-  backend:
-    build:
-      context: ./backend
+      context: ./backend-spring
       target: runner
     restart: unless-stopped
     environment:
-      NODE_ENV: production
-      PORT: 4000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-ticketing}:${POSTGRES_PASSWORD:-ticketing_dev_password}@postgres:5432/ticketing?schema=public
-      JWT_SECRET: ${JWT_SECRET:-}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
-      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      TRUST_PROXY: ${TRUST_PROXY:-1}
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-spring:5432/${POSTGRES_DB:-ticketing_spring}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-ticketing}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-ticketing_dev_password}
+      JWT_SECRET: ${JWT_SECRET:-compose-dev-secret-replace-in-production-32chars}
+      JWT_EXPIRES_IN_MS: ${JWT_EXPIRES_IN_MS:-3600000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8088}
+      FORWARD_HEADERS_STRATEGY: framework
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Platform Admin}
     ports:
-      - "${BACKEND_HOST_PORT:-4000}:4000"
+      - "${SPRING_BACKEND_HOST_PORT:-8082}:8080"
     depends_on:
-      postgres:
+      postgres-spring:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
 
   frontend:
     build:
       context: ./frontend
     restart: unless-stopped
     ports:
-      - "${FRONTEND_HOST_PORT:-8080}:80"
+      - "${FRONTEND_HOST_PORT:-8088}:80"
     depends_on:
-      backend:
+      backend-spring:
         condition: service_healthy
 
 volumes:
-  ticketing-pgdata:
+  ticketing-spring-pgdata:
