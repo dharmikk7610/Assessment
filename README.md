@@ -127,7 +127,7 @@ docker compose up -d --build
 |---|---|---|
 | Spring Boot Unit + Integration (`Testcontainers`) | `cd backend-spring && ./mvnw.cmd clean test` | **47 / 47 tests passed** (23 test classes, 0 failures) |
 | Spring Boot JaCoCo Coverage | `target/site/jacoco/jacoco.csv` (`101` classes) | **89.72% Instructions, 90.16% Lines, 91.23% Methods, 63.90% Branches** |
-| Frontend Unit & Component Suite | `cd frontend && npm test` | **79 / 79 tests passed** (20 test files) |
+| Frontend Unit & Component Suite | `cd frontend && npm test` | **80 / 80 tests passed** (20 test files) |
 | Frontend Typecheck / Lint / Format / Build | `tsc -b`, `eslint .`, `prettier --check .`, `vite build` | **All passed (0 errors)** |
 
 ---

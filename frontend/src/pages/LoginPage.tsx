@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Lock } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '../components/ui/Alert';
@@ -7,7 +7,7 @@ import { extractApiError } from '../services/apiClient';
 import { validateLoginForm, type FieldErrors } from '../utils/validation';
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { api, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const state = location.state as { from?: string; registered?: boolean } | null;
@@ -17,6 +17,18 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSlowRequest, setIsSlowRequest] = useState(false);
+
+  // Trigger a lightweight warm-up ping on cold-sleeping cloud hosts while user enters credentials.
+  useEffect(() => {
+    void api.health?.().catch(() => {});
+  }, [api]);
+
+  useEffect(() => {
+    if (!isSubmitting) return;
+    const timer = window.setTimeout(() => setIsSlowRequest(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [isSubmitting]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -26,6 +38,7 @@ export function LoginPage() {
     if (Object.keys(errors).length > 0) return;
 
     setIsSubmitting(true);
+    setIsSlowRequest(false);
     try {
       await login({ email: email.trim(), password });
       navigate(state?.from || '/', { replace: true });
@@ -33,6 +46,7 @@ export function LoginPage() {
       setSubmitError(extractApiError(err).message);
     } finally {
       setIsSubmitting(false);
+      setIsSlowRequest(false);
     }
   }
 
@@ -99,6 +113,11 @@ export function LoginPage() {
           >
             {isSubmitting ? 'Signing in...' : 'Sign in'}
           </button>
+          {isSlowRequest && (
+            <p role="status" className="text-center text-xs text-[#667085]">
+              Waking up the backend server — the first request after idle can take up to a minute.
+            </p>
+          )}
         </form>
 
         <p className="mt-5 text-center text-sm text-[#667085]">

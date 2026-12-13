@@ -29,6 +29,14 @@ export function extractApiError(error: unknown): ApiError {
     return new ApiError(status, 'API_ERROR', `Request failed with status ${status}`);
   }
 
+  if (axios.isAxiosError(error) && (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT')) {
+    return new ApiError(
+      0,
+      'REQUEST_TIMEOUT',
+      'The server took too long to respond (it may be waking up from sleep). Please try again in a few seconds.',
+    );
+  }
+
   return new ApiError(
     0,
     'NETWORK_ERROR',
@@ -36,8 +44,11 @@ export function extractApiError(error: unknown): ApiError {
   );
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 65_000;
+
 export interface ApiClientConfig {
   baseURL?: string;
+  timeout?: number;
   getToken: () => string | null;
   onUnauthorized?: () => void;
   adapter?: AxiosAdapter;
@@ -45,12 +56,14 @@ export interface ApiClientConfig {
 
 export function createApiClient({
   baseURL = '',
+  timeout = DEFAULT_REQUEST_TIMEOUT_MS,
   getToken,
   onUnauthorized,
   adapter,
 }: ApiClientConfig): AxiosInstance {
   const instance = axios.create({
     baseURL,
+    timeout,
     headers: { 'Content-Type': 'application/json' },
     ...(adapter ? { adapter } : {}),
   });

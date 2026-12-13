@@ -42,7 +42,7 @@ Observed task prompts from the Spring Boot migration and verification workflow i
 
 Every module, test, and configuration change went through verification before being kept:
 - **Backend Automated Verification:** Executed `./mvnw.cmd clean test` (**47 / 47** tests passing across **23** test classes, including multi-threaded Testcontainers PostgreSQL booking/cancellation concurrency and legacy enum migration tests) with JaCoCo reporting (**89.72%** instructions, **90.16%** lines, **91.23%** methods, **63.90%** branches across **101** classes).
-- **Frontend Automated Verification:** Executed `npm test` (`79 / 79` Vitest tests across `20` files), `tsc -b`, `eslint .`, `prettier --check .`, and `vite build`.
+- **Frontend Automated Verification:** Executed `npm test` (`80 / 80` Vitest tests across `20` files), `tsc -b`, `eslint .`, `prettier --check .`, and `vite build`.
 - **Runtime Verification:** Verified local Vite proxy (`:5173`) → Spring Boot JAR (`:8081`) → PostgreSQL end-to-end flows and Docker Compose Nginx (`:8088`) container startup/healthchecks.
 - **Manual Scrutiny:** Confirmed password hashes never appear in API payloads, fractional ticket quantities (`1.5`) fail `400`, deleted-user valid JWTs return `401 USER_NOT_FOUND`, and cloud Render/Vercel live status after commit `5939cc2` was explicitly marked unverified rather than assumed.
 

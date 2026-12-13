@@ -70,7 +70,7 @@ npm run build       # Vite production bundle
 - **Branches:** `63.90%` (`285 / 446`)
 
 ### Frontend Checks (`npm test` + static/build checks)
-- **Vitest + React Testing Library:** **20 / 20 test files, 79 / 79 tests passed**
+- **Vitest + React Testing Library:** **20 / 20 test files, 80 / 80 tests passed**
 - **Typecheck (`tsc -b`), ESLint, Prettier, Vite Build:** All passed (`0` errors)
 
 ### Integration & Container Smoke Verifications

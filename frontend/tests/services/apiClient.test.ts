@@ -105,4 +105,21 @@ describe('apiClient', () => {
     expect(networkErr.status).toBe(0);
     expect(networkErr.code).toBe('NETWORK_ERROR');
   });
+
+  it('configures a finite request timeout and maps ECONNABORTED to REQUEST_TIMEOUT', () => {
+    const client = createApiClient({
+      baseURL: 'http://api.test',
+      getToken: () => null,
+    });
+    expect(client.defaults.timeout).toBeGreaterThan(0);
+
+    const timeoutErr = extractApiError({
+      isAxiosError: true,
+      code: 'ECONNABORTED',
+      message: 'timeout of 65000ms exceeded',
+    });
+    expect(timeoutErr.status).toBe(0);
+    expect(timeoutErr.code).toBe('REQUEST_TIMEOUT');
+    expect(timeoutErr.message.toLowerCase()).toContain('waking up');
+  });
 });
